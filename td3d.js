@@ -65,7 +65,7 @@ function quatFor(view){var v=VIEWS[view], n=norm(v.n), up=v.up, k=dot(up,n);
 var memo={};   // nœuds déjà vus de chaque côté de la sphère, et instant de leur dernier passage
 function ewald(){var E=S.ewald, R=E.R, C=[-R,0,0], c=Math.cos(state.phi*Math.PI/180), s=Math.sin(state.phi*Math.PI/180), now=performance.now();
   var rot=function(p){return [c*p[0]-s*p[1],s*p[0]+c*p[1],p[2]];};
-  var G={atomes:[],traits:[],faces:[],fleches:[],points:[],anneaux:[],spheres:[[C[0],C[1],C[2],R,'a3d']]};
+  var G={atomes:[],traits:[],faces:[],fleches:[],points:[],anneaux:[],rayons:[],spheres:[[C[0],C[1],C[2],R,'a3d']]};
   var n=Math.ceil(E.rayon*1.2);
   [0,1,-1].forEach(function(l){ for(var hh=-n;hh<=n;hh++) for(var k=-n;k<=n;k++){
     var p0=[hh+k/2,k*Math.sqrt(3)/2,0]; if(len(p0)>E.rayon) continue;
@@ -74,8 +74,9 @@ function ewald(){var E=S.ewald, R=E.R, C=[-R,0,0], c=Math.cos(state.phi*Math.PI/
     if(hh||k||l){ // un nœud s'allume quand il traverse la sphère (ou la touche), et le reste un instant pour qu'on le voie
       var key=hh+','+k+','+l, d=len(sub(p,C))-R, m=memo[key];
       if(!m) m=memo[key]={d:d,t:-1e9};
-      if((l===0||on.a3d)&&(Math.abs(d)<E.tol||(m.d*d<0&&Math.abs(m.d-d)<1))) m.t=now;
-      m.d=d; sp=now-m.t<900?'allume':(l?'noeud2':'noeud');}
+      if((l===0||on.a3d)&&(Math.abs(d)<E.tol||(m.d*d<0&&Math.abs(m.d-d)<1))){m.t=now; m.u=norm(sub(p,C));}   // direction diffractée au moment du passage
+      m.d=d; sp=now-m.t<900?'allume':(l?'noeud2':'noeud');
+      if(sp==='allume'&&m.u){var u=m.u; G.rayons.push({a:C,b:[C[0]+u[0]*R*1.3,C[1]+u[1]*R*1.3,C[2]+u[2]*R*1.3],al:1-(now-m.t)/900});}}
     G.atomes.push([sp,p[0],p[1],p[2],l?'a3d':null]);}});
   if(now-lastLit()<900) requestAnimationFrame(function(){build(); draw();});   // laisse s'éteindre les nœuds allumés
   for(var i=0;i<96;i++){var t0=i/96*2*Math.PI, t1=(i+1)/96*2*Math.PI;   // le cercle de l'annexe
@@ -85,27 +86,34 @@ function ewald(){var E=S.ewald, R=E.R, C=[-R,0,0], c=Math.cos(state.phi*Math.PI/
   G.fleches.push([C[0]-R-2.4,0,0,C[0]-R-.5,0,0,'faisceau','a3d']);   // faisceau incident (en vue de dessus : légende de l'annexe, à gauche)
   E.entoures.forEach(function(e){var p=rot([e[0]+e[1]/2,e[1]*Math.sqrt(3)/2,0]); G.anneaux.push(p);});   // les deux nœuds entourés sur l'annexe
   G.points.push([0,0,0,'I']);
+  [[.22,0,0],[0,.22,0],[0,0,.22]].forEach(function(e){G.traits.push([C[0]-e[0],C[1]-e[1],C[2]-e[2],C[0]+e[0],C[1]+e[1],C[2]+e[2],'croix']);});   // position du cristal
   return G;}
 function lastLit(){var t=-1e9; for(var k in memo) if(memo[k].t>t) t=memo[k].t; return t;}
 
 /* ---------- Géométrie : la fiche (ou la construction calculée), centrée une fois pour toutes ---------- */
-function vis(g){return !g||(g.charAt(0)==='!'?!on[g.slice(1)]:!!on[g]);}
+function vis1(g){return g.charAt(0)==='!'?!on[g.slice(1)]:!!on[g];}
+function vis(g){return !g||g.split('&').every(vis1);}
 var O=null, FIT=1, scene, axisEls=(S.axes||[]).map(function(x,i){var el=h('div',{'class':'axis'}); el.textContent='xyz'[i]; return labelsEl.appendChild(el);});
 var labelPool=[];
 function label(i,cls){var el=labelPool[i]; if(!el){el=labelPool[i]=labelsEl.appendChild(h('div',{}));} el.className=cls; el.hidden=false; return el;}
 function build(){
   var G=S.dyn==='ewald'?ewald():S;
+  if(S.recadre) O=null;
   if(!O){ // centre et taille de la vue : calculés sur tout ce que la fiche peut montrer, pour que rien ne saute quand on ajoute un élément
     var lo=[1e9,1e9,1e9], hi=[-1e9,-1e9,-1e9];
     function borne(p,r){r=r||0; for(var i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]-r); hi[i]=Math.max(hi[i],p[i]+r);}}
-    G.atomes.forEach(function(a){borne([a[1],a[2],a[3]]);}); G.traits.forEach(function(t){borne(t.slice(0,3)); borne(t.slice(3,6));});
-    (G.faces||[]).forEach(function(f){f[0].forEach(function(p){borne(p);});}); (G.fleches||[]).forEach(function(t){borne(t.slice(0,3)); borne(t.slice(3,6));});
+    var V_=S.recadre?vis:function(){return true;};   // fiche « recadre » : la vue suit ce qui est affiché
+    var gA=G.atomes.filter(function(a){return V_(a[4]);}), gT=G.traits.filter(function(t){return V_(t[7]);}),
+        gF=(G.faces||[]).filter(function(f){return V_(f[3]);}), gL=(G.fleches||[]).filter(function(f){return V_(f[7]);});
+    gA.forEach(function(a){borne([a[1],a[2],a[3]]);}); gT.forEach(function(t){borne(t.slice(0,3)); borne(t.slice(3,6));});
+    gF.forEach(function(f){f[0].forEach(function(p){borne(p);});}); gL.forEach(function(t){borne(t.slice(0,3)); borne(t.slice(3,6));});
     if(S.dyn==='ewald'){O=[-S.ewald.R*.55,0,0];}
+    else if(S.centre) O=S.centre.slice();
     else O=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2];
     var Rg=0, rmax=0; function far(p){Rg=Math.max(Rg,len(sub(p,O)));}
-    G.atomes.forEach(function(a){far([a[1],a[2],a[3]]); rmax=Math.max(rmax,S.especes[a[0]].r);});
-    G.traits.forEach(function(t){far(t.slice(0,3)); far(t.slice(3,6));}); (G.faces||[]).forEach(function(f){f[0].forEach(far);});
-    (G.fleches||[]).forEach(function(t){far(t.slice(0,3)); far(t.slice(3,6));});
+    gA.forEach(function(a){far([a[1],a[2],a[3]]); rmax=Math.max(rmax,S.especes[a[0]].r);});
+    gT.forEach(function(t){far(t.slice(0,3)); far(t.slice(3,6));}); gF.forEach(function(f){f[0].forEach(far);});
+    gL.forEach(function(t){far(t.slice(0,3)); far(t.slice(3,6));});
     if(S.dyn==='ewald') Rg=S.ewald.R*1.45;
     FIT=(Rg+rmax+(S.axes?.3:.12))*1.04;
   }
@@ -118,11 +126,12 @@ function build(){
   var fleches=(G.fleches||[]).filter(function(f){return vis(f[7]);}).map(function(f){return {a:sub(f.slice(0,3),O),b:sub(f.slice(3,6),O),nom:f[6]};});
   var points=(G.points||[]).filter(function(p){return vis(p[4]);}).map(function(p){return {p:sub(p.slice(0,3),O),nom:p[3]};});
   var anneaux=(G.anneaux||[]).map(function(p){return sub(p,O);});
+  var rayons=(G.rayons||[]).map(function(r){return {a:sub(r.a,O),b:sub(r.b,O),al:r.al};});
   var spheres=(G.spheres||[]).filter(function(s){return vis(s[4]);}).map(function(s){return {c:sub(s.slice(0,3),O),r:s[3]};});
   var axes=(S.axes||[]).map(function(x,i){var v=[x[3],x[4],x[5]], u=norm(v), s=sub([x[0]+v[0],x[1]+v[1],x[2]+v[2]],O);
     var at=atoms.filter(function(a){return len(sub(a.p,s))<2e-3;})[0];
     return {s:s,e:[s[0]+u[0]*.3,s[1]+u[1]*.3,s[2]+u[2]*.3],r:at?at.r:0,el:axisEls[i]};});
-  scene={anneaux:anneaux,atoms:atoms,traits:traits,faces:faces,fleches:fleches,points:points,spheres:spheres,axes:axes};
+  scene={rayons:rayons,anneaux:anneaux,atoms:atoms,traits:traits,faces:faces,fleches:fleches,points:points,spheres:spheres,axes:axes};
 }
 build();
 
@@ -135,7 +144,7 @@ function applyTheme(){especes.forEach(function(sp){var c=rgb(css('--'+S.especes[
     col[sp]={hi:mix(c,[255,255,255],.62),mid:mix(c,[0,0,0],0),lo:mix(c,[0,0,0],.38),rim:mix(c,[0,0,0],.55)};});
   ['plan-bleu','plan-vert','plan-jaune','plan-rose','pzb','mediateur'].forEach(function(t){var c=rgb(css('--'+t)); col[t]={f:c,s:mix(c,[0,0,0],.45)};});
   col.maille=css('--edge'); col.fin=css('--edge'); col.liaison=css('--bond'); col.maille2=css('--poly'); col.tiret=css('--edge'); col.tiret2=css('--mediateur-ink');
-  col.cercle=css('--cercle'); col.fleche=css('--fleche'); draw();}
+  col.cercle=css('--cercle'); col.croix=css('--cercle'); col.rayon=css('--allume'); col.fleche=css('--fleche'); draw();}
 
 /* ---------- Projection : orthographique exacte, ou perspective en vue libre ---------- */
 var q=quatFor(state.view), W=1, H=1, dpr=1, anim=null;
@@ -196,14 +205,18 @@ function render(){
     if(it.k==='anneau'){ctx.beginPath(); ctx.arc(it.x,it.y,it.r,0,6.2832); ctx.lineWidth=1.2; ctx.strokeStyle=col.cercle; ctx.stroke(); return;}
     if(it.k==='point'){ctx.beginPath(); ctx.arc(it.x,it.y,3.4,0,6.2832); ctx.fillStyle=css('--surface'); ctx.fill(); ctx.lineWidth=1.3; ctx.strokeStyle=col.maille; ctx.stroke(); return;}
     ctx.beginPath(); ctx.moveTo(it.A.x,it.A.y); ctx.lineTo(it.B.x,it.B.y);
-    ctx.lineWidth=it.k==='liaison'?Math.max(1.5,.02*(it.A.f+it.B.f)/2):it.k==='fleche'?3:it.k==='maille2'?2.6:it.k==='fin'?.8:it.k==='cercle'?1.6:it.k==='tiret2'?2:1.3;
-    ctx.globalAlpha=it.k==='fin'?.6:1; ctx.strokeStyle=col[it.k]; ctx.lineCap=it.k==='liaison'?'butt':'round';
+    ctx.lineWidth=it.k==='liaison'?Math.max(1.5,.02*(it.A.f+it.B.f)/2):it.k==='fleche'?3:it.k==='maille2'?2.6:it.k==='fin'?.8:it.k==='cercle'?1.6:it.k==='croix'?1.4:it.k==='tiret2'?2:1.3;
+    ctx.globalAlpha=it.k==='fin'?.45:it.k==='croix'?.5:1; ctx.strokeStyle=col[it.k]; ctx.lineCap=it.k==='liaison'?'butt':'round';
     if(it.k==='tiret'||it.k==='tiret2'){ctx.setLineDash([5,4]); ctx.lineCap='butt';}
     ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha=1;
     if(it.arrow){var dx=it.B.x-it.A.x, dy=it.B.y-it.A.y, L=Math.hypot(dx,dy), w=it.arrow==='fleche'?1.8:1; if(L>.5){dx/=L;dy/=L;
       ctx.beginPath(); ctx.moveTo(it.B.x+dx*7*w,it.B.y+dy*7*w); ctx.lineTo(it.B.x-dy*3.4*w,it.B.y+dx*3.4*w); ctx.lineTo(it.B.x+dy*3.4*w,it.B.y-dx*3.4*w);
       ctx.closePath(); ctx.fillStyle=col[it.arrow]; ctx.fill();}}
   }
+  sc.rayons.forEach(function(r){var a=proj(r.a), b=proj(r.b), dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy); if(L<1) return; dx/=L; dy/=L;   // faisceaux diffractés
+    ctx.globalAlpha=Math.max(0,Math.min(1,r.al*1.4)); ctx.strokeStyle=ctx.fillStyle=col.rayon; ctx.lineWidth=2.2; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b.x+dx*11,b.y+dy*11); ctx.lineTo(b.x-dy*5,b.y+dx*5); ctx.lineTo(b.x+dy*5,b.y-dx*5); ctx.closePath(); ctx.fill(); ctx.globalAlpha=1;});
   sc.axes.forEach(function(ax){var a=proj(ax.s), b=proj(ax.e), dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy);
     ax.el.hidden=L<12; if(L>=12){ax.el.style.left=(b.x+dx/L*17)+'px'; ax.el.style.top=(b.y+dy/L*17)+'px';}});
   var fa=stage.querySelector('.faisceau'); if(fa) fa.hidden=!!on.a3d;

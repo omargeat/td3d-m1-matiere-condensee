@@ -14,12 +14,15 @@ de haute symétrie, ni position de l'échantillon sur la construction d'Ewald. L
 
 ## Figures
 
-- Exercice 1.3 : les six cubes aux plans grisés de la question 5, un à la fois.
+- Exercice 1.3 : les six cubes aux plans grisés de la question 5, un à la fois ; « Autres plans de la famille » montre en pâle
+  les plans parallèles dans un bloc de 2 × 2 × 2 mailles.
 - Exercice 2.1 : graphite, la maille seule (repris du TD de L2), feuillets étendus sur un bouton.
 - Exercice 3.4 : PZB du cfc (Γ, X, L, K, U, W) et PZB du cubique centré (Γ, H, N, P), calculées comme cellules de Wigner-Seitz
   du réseau réciproque ; sommets vérifiés sur les exports Jmol d'origine (fcc.obj, bcc.obj).
+  « Nœuds du réseau réciproque » ajoute la maille conventionnelle du réseau réciproque (arête 2/a) en tracé léger.
 - Exercice 4.3 : construction d'Ewald de l'annexe. Rayon du cercle relevé sur la figure du poly (3,29 |A*|), I sur le cercle.
-  Le curseur fait tourner le réseau réciproque autour de c* passant par I ; un nœud s'allume quand il traverse la sphère.
+  Une croix pâle marque la position du cristal (centre de la sphère). Le curseur fait tourner le réseau réciproque autour de c*
+  passant par I ; un nœud s'allume quand il traverse la sphère, et un trait part du cristal dans la direction diffractée.
   Les plans l = ±1 sont dessinés avec c/a = 1,633 (valeur d'illustration, l'énoncé ne donne pas c).
 
 ## Organisation
@@ -31,7 +34,7 @@ de haute symétrie, ni position de l'échantillon sur la construction d'Ewald. L
 
 ## Numéro de version des fichiers
 
-Les pages appellent leurs fichiers avec un numéro (`td3d.js?v=1`). Il faut l'augmenter partout à chaque modification,
+Les pages appellent leurs fichiers avec un numéro (`td3d.js?v=2`). Il faut l'augmenter partout à chaque modification,
 sinon un téléphone peut garder une ancienne version en mémoire.
 
 ## Licences
