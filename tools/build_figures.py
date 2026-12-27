@@ -191,6 +191,11 @@ F.append({'id': 'ex4-3', 'titre': 'Exercice 4.3 · Construction d\'Ewald (annexe
           'options': [['Animation 3D', 'a3d']],
           'aide': 'La vue de départ reprend l\'annexe ; la croix pâle marque la position du cristal. « Animation 3D » montre la sphère et les plans de nœuds voisins. Le curseur (ou ▶) fait tourner le cristal autour de l\'axe c* passant par I : quand un nœud traverse la sphère, il s\'allume et un trait part du cristal dans la direction du faisceau diffracté.'})
 
+# vue 3D de départ = orientation du dessin du poly (tools/pdf3d/vues_dessin.py : ajustement sur des points repérés), z en haut ;
+# le graphite reprend celle du TD de L2 (même dessin, même maille)
+VD = json.load(open(os.path.join(ICI, 'pdf3d', 'vues_dessin.json')))
+for f in F:
+    if f['id'] in VD: f['libre'] = [VD[f['id']]['n'], [0, 0, 1]]
 for f in F:
     if 'controle' in f: print(f['id'], f.pop('controle'))
 open(os.path.join(ICI, '..', 'figures.js'), 'w').write(

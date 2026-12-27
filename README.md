@@ -42,3 +42,10 @@ sinon un téléphone peut garder une ancienne version en mémoire.
 - **Code** (`.js`, `.html`, `.css`, `.py`) : licence MIT, voir `LICENSE`.
 - **Contenu pédagogique** (figures dans `figures.js`) : licence CC BY 4.0, voir `LICENSE-CONTENU.md`.
   Réutilisation libre, à condition de citer « Olivier Margeat, Aix-Marseille Université ».
+
+## PDF 3D du fascicule (`pdf/Enonces_TDs_3D.pdf`)
+
+Reconstruit par `tools/pdf3d/build_m1.py <pdf source> <pdf sortie>` :
+- figures 3D (graphite, PZB cfc et cc) générées depuis les modèles du site, vue de départ identique au dessin, rotation Toupie (axe z vertical) ;
+- symboles 3D cliquables (hors des cadres) renvoyant vers la page du site ;
+- figures floues redessinées en vectoriel à l'identique (`tools/pdf3d/figures_m1/m1figs.py`, sorties dans `tools/pdf3d/vecto/`). L'annexe d'Ewald garde exactement ses positions (mesures à la règle).
