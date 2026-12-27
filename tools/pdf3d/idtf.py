@@ -25,8 +25,8 @@ def ecrire(objs,chemin):
     L.append(f'RESOURCE_LIST "MATERIAL" {{\nRESOURCE_COUNT {len(objs)}')
     for k,(nom,c,*r) in enumerate(objs):
         op=r[3] if len(r)>3 else 1.0
-        a=' '.join('%.4f'%(x*.35) for x in c); d=' '.join('%.4f'%x for x in c)
-        L.append(f'RESOURCE {k} {{\nRESOURCE_NAME "Mat{k}"\nMATERIAL_AMBIENT {a}\nMATERIAL_DIFFUSE {d}\nMATERIAL_SPECULAR 0.25 0.25 0.25\nMATERIAL_EMISSIVE 0 0 0\nMATERIAL_REFLECTIVITY 0.3\nMATERIAL_OPACITY {op}\n}}')
+        a=' '.join('%.4f'%(x*.35) for x in c); e=' '.join('%.4f'%((x*.6) if op<1 else 0) for x in c); d=' '.join('%.4f'%x for x in c)
+        L.append(f'RESOURCE {k} {{\nRESOURCE_NAME "Mat{k}"\nMATERIAL_AMBIENT {a}\nMATERIAL_DIFFUSE {d}\nMATERIAL_SPECULAR 0.25 0.25 0.25\nMATERIAL_EMISSIVE {e}\nMATERIAL_REFLECTIVITY 0.3\nMATERIAL_OPACITY {op}\n}}')
     L.append('}')
     for k,(nom,*_) in enumerate(objs):
         L.append(f'MODIFIER "SHADING" {{\nMODIFIER_NAME "{nom}"\nPARAMETERS {{\nSHADER_LIST_COUNT 1\nSHADER_LIST_LIST {{\nSHADER_LIST 0 {{\nSHADER_COUNT 1\nSHADER_NAME_LIST {{\nSHADER 0 NAME: "S{k}"\n}}\n}}\n}}\n}}\n}}')

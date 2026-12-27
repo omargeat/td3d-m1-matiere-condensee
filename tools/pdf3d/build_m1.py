@@ -86,7 +86,7 @@ def objets(S, Q=np.eye(3)):
         L = np.linalg.norm(b - a); d = (b - a) / L; t = 0
         while t < L - 1e-6: m.append(cylindre(P(a + d * t), P(a + d * min(t + .06, L)), ep['tiret'] * A, 8)); t += .11
     if m: out.append(('Axes (pointilles)', rgb(COUL['tiret']), *fusion(m)))
-    if fa: out.append(('Faces de la PZB', rgb(COUL['pzb']), *fusion([polygone([P(p) for p in f]) for f, _ in fa]), .35))
+    if fa: out.append(('Faces de la PZB', [.5 + .5 * x for x in rgb(COUL['pzb'])], *fusion([polygone([P(p) for p in f]) for f, _ in fa]), .13))
     if fl:
         m = []
         for a, b, nom in fl:
@@ -97,7 +97,11 @@ def objets(S, Q=np.eye(3)):
     return out
 
 PLAN = {(4, 204, 419): 'ex2-1', (8, 186, 401): 'ex3-4a', (8, 212, 69): 'ex3-4b'}       # (page, coin bas gauche du cadre 3D) -> figure du site
-LIENS = [(4, (415, 388, 443, 415), 'ex2-1.html'), (8, (430, 405, 458, 433), 'ex3-4a.html'), (8, (429, 722, 457, 750), 'ex3-4b.html')]   # symboles 3D (origine en haut à gauche)
+LIENS = [(4, (415, 388, 443, 415), 'ex2-1.html'), (8, (430, 405, 458, 433), 'ex3-4a.html'), (8, (429, 722, 457, 750), 'ex3-4b.html'),
+         (3, (468, 722, 496, 749), 'ex1-3.html'), (10, (490, 715, 518, 742), 'ex4-3.html')]
+ICONES = [(3, (468, 722, 496, 749)), (10, (490, 715, 518, 742))]   # nouveaux symboles 3D (même image que ceux d'origine)
+ENTETE = 'UE Matériaux et Nanomatériaux (partie 1)'
+SERIF = '/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf'   # symboles 3D (origine en haut à gauche)
 # figures sans 3D (images d'origine) remplacées par leur redessin : (page, xref de l'image) -> vecto/vec_<nom>.pdf
 REDESSINS = {(3, 41): 'miller', (7, 61): 'bloch', (10, 73): 'ewald'}
 VUES = json.load(open(os.path.join(ICI, 'vues_dessin.json')))
@@ -122,6 +126,18 @@ if __name__ == '__main__':
         modeles[fid] = (base + '.u3d', R, tuple(n), (0, 0, 1)); print(fid, [x[0] for x in o], os.path.getsize(base + '.u3d') // 1024, 'ko')
     import pymupdf
     d = pymupdf.open(src)
+    police = pymupdf.Font(fontfile=SERIF)
+    for pg in d:
+        for b in pg.get_text('dict')['blocks']:
+            for l in b.get('lines', []):
+                t = ''.join(sp['text'] for sp in l['spans'])
+                if 'Matière condensée 1' in t and l['bbox'][1] < 80:
+                    r = pymupdf.Rect(l['bbox']); base = l['spans'][0]['origin'][1]; cx = (r.x0 + r.x1) / 2
+                    pg.add_redact_annot(r + (-1, -1, 1, 1)); pg.apply_redactions(images=0, graphics=0)
+                    w_ = police.text_length(ENTETE, 12)
+                    pg.insert_text((cx - w_ / 2, base), ENTETE, fontsize=12, fontname='LibSerif', fontfile=SERIF)
+    s0 = pymupdf.open(src)   # symbole d'origine de la p. 4 recopié tel quel (avec sa transparence)
+    for pn, r in ICONES: d[pn - 1].show_pdf_page(pymupdf.Rect(*r), s0, 3, clip=pymupdf.Rect(415, 388, 443, 415))
     for pn in range(len(d)):
         pg = d[pn]; H = pg.rect.height
         for a in pg.annots() or []:
@@ -150,5 +166,6 @@ if __name__ == '__main__':
                                  Nm('/Border'): ArrayObject([NumberObject(0)] * 3), Nm('/H'): Nm('/I'),
                                  Nm('/A'): DictionaryObject({Nm('/S'): Nm('/URI'), Nm('/URI'): TextStringObject(SITE_URL + url)})})
         page['/Annots'].get_object().append(w._add_object(lien)); print('lien', pg, url)
-    t = io.BytesIO(); w.write(t); t.seek(0); w2 = PdfWriter(); w2.append(PdfReader(t)); w2.write(dst)
+    t = io.BytesIO(); w.write(t); t.seek(0); w2 = PdfWriter(); w2.append(PdfReader(t)); w2.write(dst + '.b.pdf')
+    f2 = pymupdf.open(dst + '.b.pdf'); f2.subset_fonts(); f2.save(dst, garbage=3, deflate=True); f2.close(); os.remove(dst + '.b.pdf')
     os.remove(tmp); print(dst, os.path.getsize(dst) // 1024, 'ko')
